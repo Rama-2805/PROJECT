@@ -7,16 +7,6 @@ import { EnrollmentController } from './enrollment.controller';
 import { EnrollmentService } from './enrollment.service';
 
 export function resolveStorageDir(sessionId: string): string {
-  if (process.env.STORAGE_DIR) {
-    const dir = path.join(
-      process.env.STORAGE_DIR,
-      'enrollment',
-      sessionId,
-      'videos',
-    );
-    fs.mkdirSync(dir, { recursive: true });
-    return dir;
-  }
   if (fs.existsSync('/app/storage')) {
     const dir = path.join('/app/storage', 'enrollment', sessionId, 'videos');
     fs.mkdirSync(dir, { recursive: true });
@@ -24,20 +14,21 @@ export function resolveStorageDir(sessionId: string): string {
   }
   let root = process.cwd();
   if (root.endsWith('apps/api') || root.endsWith('apps/api/')) {
+    root = path.resolve(root, '..', '..');
+  } else if (root.endsWith('apps') || root.endsWith('apps/')) {
     root = path.resolve(root, '..');
   }
-  if (root.endsWith('apps') || root.endsWith('apps/')) {
-    root = path.resolve(root, '..');
+
+  let baseDir: string;
+  if (process.env.STORAGE_DIR) {
+    baseDir = path.isAbsolute(process.env.STORAGE_DIR)
+      ? process.env.STORAGE_DIR
+      : path.resolve(root, process.env.STORAGE_DIR);
+  } else {
+    baseDir = path.resolve(root, 'apps', 'ai-service', 'storage');
   }
-  const dir = path.resolve(
-    root,
-    'apps',
-    'ai-service',
-    'storage',
-    'enrollment',
-    sessionId,
-    'videos',
-  );
+
+  const dir = path.join(baseDir, 'enrollment', sessionId, 'videos');
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }

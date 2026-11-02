@@ -212,8 +212,20 @@ export class AttendanceService {
     }
 
     if (!session) {
-      // Auto-create active AttendanceSession so attendance marking is never blocked
-      const inst = await this.prisma.institution.findFirst({ select: { id: true } });
+      if (
+        dto.sessionId &&
+        dto.sessionId !== 'live' &&
+        dto.sessionId !== 'default' &&
+        dto.sessionId !== 'auto'
+      ) {
+        throw new NotFoundException(
+          `Attendance session ${dto.sessionId} not found`,
+        );
+      }
+      // Auto-create active AttendanceSession for live streams so attendance marking is never blocked
+      const inst = this.prisma.institution
+        ? await this.prisma.institution.findFirst({ select: { id: true } })
+        : null;
       session = await this.prisma.attendanceSession.create({
         data: {
           sessionId: `SESS_${Date.now().toString(36).toUpperCase()}`,

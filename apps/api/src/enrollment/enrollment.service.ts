@@ -1627,25 +1627,57 @@ export class EnrollmentService {
       throw new BadRequestException("No videos attached to this session");
     }
 
-    // Mark as processing
+    // Mark as processing and clear any previous error
     await this.prisma.enrollmentSession.update({
       where: { id: sessionId },
-      data: { status: "PROCESSING", progressPercentage: 5 },
+      data: { status: "PROCESSING", progressPercentage: 5, errorMessage: null },
     });
 
-    const videoPaths = session.videos.map((v) => {
-      if (path.isAbsolute(v.filePath) && fs.existsSync(v.filePath)) return v.filePath;
-      const candidates = [
-        path.resolve(v.filePath),
-        path.resolve(process.cwd(), v.filePath),
-        path.resolve(process.cwd(), "..", "..", v.filePath),
-        path.resolve(process.cwd(), "..", v.filePath),
-      ];
-      for (const p of candidates) {
-        if (fs.existsSync(p)) return p;
-      }
-      return v.filePath;
-    });
+    let root = process.cwd();
+    if (root.endsWith('apps/api') || root.endsWith('apps/api/')) {
+      root = path.resolve(root, '..', '..');
+    } else if (root.endsWith('apps') || root.endsWith('apps/')) {
+      root = path.resolve(root, '..');
+    }
+
+    const videoPaths = await Promise.all(
+      session.videos.map(async (v) => {
+        const filename = path.basename(v.filePath);
+        const standardPath = path.resolve(
+          root,
+          'apps',
+          'ai-service',
+          'storage',
+          'enrollment',
+          sessionId,
+          'videos',
+          filename,
+        );
+
+        if (fs.existsSync(standardPath)) {
+          if (v.filePath !== standardPath) {
+            await this.prisma.enrollmentVideo.update({
+              where: { id: v.id },
+              data: { filePath: standardPath },
+            }).catch(() => {});
+          }
+          return standardPath;
+        }
+
+        if (path.isAbsolute(v.filePath) && fs.existsSync(v.filePath)) return v.filePath;
+
+        const candidates = [
+          standardPath,
+          path.resolve(root, v.filePath),
+          path.resolve(process.cwd(), v.filePath),
+          path.resolve(v.filePath),
+        ];
+        for (const p of candidates) {
+          if (fs.existsSync(p)) return p;
+        }
+        return standardPath;
+      })
+    );
 
     console.log(`[DIAGNOSTIC-NESTJS] Processing session '${sessionId}': total videos = ${session.videos.length}`);
     for (const v of session.videos) {
