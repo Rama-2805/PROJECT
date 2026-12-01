@@ -15,7 +15,7 @@
 *Department of Computer Science and Engineering, Vemana Institute of Technology, Bangalore, India*  
 **Authors:** Prof. Kalaiselvi S • A Abhijith • Anvik C Shetty • Manjunatha R
 
-[Key Features](#-key-features) • [Architecture](#-system-architecture--service-topology) • [Core Subsystems](#-deep-dive-core-subsystems) • [Benchmarks](#-verification-health--benchmarks) • [Quickstart](#-quickstart--deployment) • [Research Paper](#-research-publication--citation)
+[Key Features](#-key-features) • [Architecture](#-system-architecture--service-topology) • [Core Subsystems](#-deep-dive-core-subsystems) • [Benchmarks](#-verification-health--benchmarks) • [Quickstart](#-quickstart--deployment)
 
 </div>
 
@@ -37,8 +37,7 @@
 7. [Pre-Seeded Staging Accounts](#-pre-seeded-staging-accounts)
 8. [Quickstart & Deployment](#-quickstart--deployment)
 9. [Verification, Health & Benchmarks](#-verification-health--benchmarks)
-10. [Research Publication & Citation](#-research-publication--citation)
-11. [License](#-license)
+10. [License](#-license)
 
 ---
 
@@ -455,22 +454,6 @@ Evaluated on 1080p overhead classroom video sequences (35° downward angle, 40 a
 | **Runaway Ghost Detections** | `0 (100% Suppressed)` | Eliminated (139 phantom → 14 actual visitors) |
 | **Mobile Phone Usage Recall (`> 5 s`)** | `89.2%` | `> 80.0%` |
 | **Posture / Drowsiness Recall (`> 10 s`)** | `91.5%` | `> 85.0%` |
-
----
-
-## 📖 Research Publication & Citation
-
-The system architecture, mathematical invariants, and experimental evaluation are presented in the project's IEEE research paper:
-
-> **SmartCampus: An Edge-Native Biometric Identity and Classroom Behavior Monitoring System**  
-> Prof. Kalaiselvi S, A Abhijith, Anvik C Shetty, and Manjunatha R  
-> *Department of Computer Science and Engineering, Vemana Institute of Technology, Bangalore, India*
-
-- **Key Contributions:**
-  - Self-contained on-premises edge vision pipeline combining SCRFD localization, Laplacian blur filtration ($\sigma^2(\nabla^2 I) \ge 100$), 5-point affine alignment, and 512D ArcFace embeddings.
-  - Unsupervised HDBSCAN candidate clustering with a PostgreSQL-backed Conflict Prevention Engine enforcing strict bijectivity ($\text{Card}(S \cap C) \le 1$).
-  - Sub-2 ms FAISS `IndexFlatIP` vector lookups paired with real-time quantized YOLO drowsiness ($> 10\text{ s}$) and mobile distraction ($> 5\text{ s}$) detection.
-  - Empirical validation in Classroom 408 demonstrating **98.6%** recognition accuracy, **42 ms** per-frame latency, and **zero** ghost attendance records.
 
 ---
 
