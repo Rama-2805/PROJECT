@@ -1,4 +1,5 @@
 .venv/
+venv/
 __pycache__/
 *.pyc
 *.pyo
@@ -6,8 +7,16 @@ __pycache__/
 .pytest_cache/
 .coverage
 htmlcov/
+.DS_Store
+.env*
+*.log
+*.db
+*.sqlite
 data/
 storage/
+test_storage/
+test_vectors/
+vectors/
 videos/
 footage/
 .git/

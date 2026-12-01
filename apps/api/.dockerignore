@@ -3,3 +3,7 @@ dist/
 .env*
 *.log
 coverage/
+.DS_Store
+*.db
+.git/
+apps/

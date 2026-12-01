@@ -48,6 +48,20 @@ __pycache__/
 dataset/
 # Python virtual environment
 .venv/
+venv/
+*.egg-info/
+
+# Test & coverage outputs
+coverage/
+.coverage
+htmlcov/
+
+# TypeScript / Next.js / Build caches
+*.tsbuildinfo
+.turbo/
+
+# Tooling metadata
+.freebuff/
 
 # AI model weights
 *.pt
@@ -78,6 +92,15 @@ apps/ai-service/storage/unknown_faces/
 apps/ai-service/storage/*.json
 *.npy
 test_storage/
+test_vectors/
+apps/ai-service/test_storage/
+apps/ai-service/test_vectors/
+apps/ai-service/data/uploads/
+apps/ai-service/data/faces/
+data/uploads/
+data/faces/
+apps/storage/
+apps/api/apps/
 vectors/backup_all_sections/
 storage/demo_requests.csv
 *.backup
