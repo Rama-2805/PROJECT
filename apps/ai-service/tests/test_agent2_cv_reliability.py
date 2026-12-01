@@ -159,12 +159,13 @@ def test_ambiguity_margin_rejection():
         n2 = rng.randn(512).astype(np.float32)
         n2 -= np.dot(n2, base) * base
         n2 /= np.linalg.norm(n2)
-        pert_b = (0.80 * base + np.sqrt(1.0 - 0.80**2) * n2).astype(np.float32)
+        # Construct near-tie similarity (0.850 vs 0.846 -> margin 0.004 < 0.008)
+        pert_b = (0.846 * base + np.sqrt(1.0 - 0.846**2) * n2).astype(np.float32)
 
         faiss_service.add_student(u1, pert_a, check_duplicate=False)
         faiss_service.add_student(u2, pert_b, check_duplicate=False)
 
-        # Query with base vector — both should have high and close similarity (0.85 and 0.80)
+        # Query with base vector — both have high and nearly identical similarity
         top_k = faiss_service.search_top_k(base, k=5, threshold=0.50)
         assert len(top_k) >= 2
 
@@ -172,13 +173,10 @@ def test_ambiguity_margin_rejection():
         score_2 = top_k[1][1]
         margin = score_1 - score_2
 
-        # The margin between these two should be small (< 0.15)
-        assert margin < 0.15
-
-        # Check margin logic directly
-        margin_threshold = getattr(settings, "margin_ambiguity_threshold", 0.10)
-        is_ambiguous = (score_1 - score_2) < margin_threshold
-        assert is_ambiguous is True, f"Margin {margin:.4f} should be detected as ambiguous"
+        margin_threshold = getattr(settings, "margin_ambiguity_threshold", 0.008)
+        assert margin < margin_threshold
+        is_ambiguous = margin < margin_threshold
+        assert is_ambiguous is True, f"Margin {margin:.4f} (< {margin_threshold}) should be detected as ambiguous"
     finally:
         faiss_service.remove_student_vectors(u1)
         faiss_service.remove_student_vectors(u2)
@@ -367,6 +365,7 @@ def test_backend_ingest_persistence_guard_and_duplicate_suppression(monkeypatch)
         fake_track.landmarks = None
         fake_track.track_id = 99
 
+        monkeypatch.setattr(faiss_service, "metadata", {"0": test_usn})
         monkeypatch.setattr(faiss_service, "search_top_k", lambda *args, **kwargs: [(test_usn, 0.95)])
 
         # Number of post calls should remain 1 (no new HTTP call made)
@@ -492,6 +491,7 @@ def test_session_lifecycle_and_error_isolation(monkeypatch):
         track_b.landmarks = None
         track_b.track_id = 101
 
+        monkeypatch.setattr(faiss_service, "metadata", {"0": usn_a, "1": usn_b})
         monkeypatch.setattr(faiss_service, "search_top_k", lambda *args, **kwargs: [(usn_b, 0.93)])
 
         # Frame 1: Student B encounters timeout
@@ -553,10 +553,11 @@ def test_session_roster_restriction_enforcement(monkeypatch):
     try:
         # Case A: Enrolled student detected -> successfully matched & ingested
         track_enrolled = MagicMock(
-            attendance_marked=False, candidate_processed=False,
+            student_usn=None, attendance_marked=False, candidate_processed=False,
             first_seen=time.time() - 10.0, confidence_history=[0.92],
             raw_face=MagicMock(embedding=dummy_vec), landmarks=None, track_id=201
         )
+        monkeypatch.setattr(faiss_service, "metadata", {"0": enrolled_student, "1": unenrolled_student})
         monkeypatch.setattr(faiss_service, "search_top_k", lambda *args, **kwargs: [(enrolled_student, 0.92)])
         attendance_engine._process_tracked_face(
             mock_db, cam_id, class_id, track_enrolled, np.full((100, 100, 3), 128, dtype=np.uint8)
@@ -567,7 +568,7 @@ def test_session_roster_restriction_enforcement(monkeypatch):
 
         # Case B: Unenrolled student detected (e.g. from another branch) -> strictly rejected!
         track_unenrolled = MagicMock(
-            attendance_marked=False, candidate_processed=False,
+            student_usn=None, attendance_marked=False, candidate_processed=False,
             first_seen=time.time() - 10.0, confidence_history=[0.95],
             raw_face=MagicMock(embedding=dummy_vec), landmarks=None, track_id=202
         )
@@ -581,11 +582,40 @@ def test_session_roster_restriction_enforcement(monkeypatch):
 
         # Case C: Session has NO enrolled roster (empty/None) -> global fallback rejected
         attendance_engine.active_sessions[cam_id]["enrolled_usns"] = set()
+        track_no_roster = MagicMock(
+            student_usn=None, attendance_marked=False, candidate_processed=False,
+            first_seen=time.time() - 10.0, confidence_history=[0.92],
+            raw_face=MagicMock(embedding=dummy_vec), landmarks=None, track_id=203
+        )
         res_no_roster = attendance_engine._process_tracked_face(
-            mock_db, cam_id, class_id, track_enrolled, np.full((100, 100, 3), 128, dtype=np.uint8)
+            mock_db, cam_id, class_id, track_no_roster, np.full((100, 100, 3), 128, dtype=np.uint8)
         )
         assert res_no_roster is False
         assert len(dispatched) == 1  # Global matching blocked
     finally:
         attendance_engine.active_sessions.pop(cam_id, None)
+
+
+def test_faiss_test_path_isolation(tmp_path, monkeypatch):
+    """Verify FaissService honors FACE_INDEX_PATH/METADATA_PATH and never overwrites repo vectors/."""
+    from pathlib import Path
+    from app.services.faiss_service import FaissService
+
+    test_idx = tmp_path / "isolated_index.faiss"
+    test_meta = tmp_path / "isolated_metadata.json"
+    monkeypatch.setenv("FACE_INDEX_PATH", str(test_idx))
+    monkeypatch.setenv("METADATA_PATH", str(test_meta))
+
+    svc = FaissService()
+    assert svc.index_path == test_idx.resolve()
+    assert svc.metadata_path == test_meta.resolve()
+
+    vec = np.random.randn(512).astype(np.float32)
+    vec /= np.linalg.norm(vec)
+    svc.add_student("ISO_TEST_001", vec, check_duplicate=False)
+
+    assert test_idx.exists()
+    assert test_meta.exists()
+    repo_vectors = Path(__file__).resolve().parents[3] / "vectors" / "face_index.faiss"
+    assert svc.index_path != repo_vectors.resolve()
 

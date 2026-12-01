@@ -1,6 +1,13 @@
 """Pytest configuration and test isolation fixtures for AI service tests."""
 
+import os
 import pytest
+
+os.environ["DATABASE_URL"] = os.environ.get("DATABASE_URL", "sqlite:///:memory:")
+os.environ["STORAGE_DIR"] = "test_storage"
+os.environ["FACE_INDEX_PATH"] = "test_vectors/face_index.faiss"
+os.environ["METADATA_PATH"] = "test_vectors/metadata.json"
+
 from app.services.attendance_engine import attendance_engine
 
 @pytest.fixture(autouse=True)

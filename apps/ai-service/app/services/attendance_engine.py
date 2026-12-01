@@ -852,12 +852,9 @@ class AttendanceEngine:
         norm_allowed = {u.strip().upper() for u in allowed_usns if u} if allowed_usns else set()
 
         # Strictly intersect with FAISS metadata so ONLY students who actually have enrolled face models can be matched
-        if hasattr(faiss_service, "metadata") and faiss_service.metadata:
+        if norm_allowed and hasattr(faiss_service, "metadata") and faiss_service.metadata:
             faiss_enrolled = {str(u).strip().upper() for u in faiss_service.metadata.values() if u}
-            if not norm_allowed:
-                norm_allowed = faiss_enrolled
-            else:
-                norm_allowed = norm_allowed.intersection(faiss_enrolled)
+            norm_allowed = norm_allowed.intersection(faiss_enrolled)
 
         # Strict safety check: If no enrolled students are authorized for this session,
         # live recognition must reject all faces as UNKNOWN. Never fall back to global FAISS or prototypes.
@@ -1060,6 +1057,7 @@ class AttendanceEngine:
                 track.attendance_marked = True
 
             if (allow_attendance and
+                track_duration >= 5.0 and
                 not getattr(track, "attendance_marked", False) and
                 not marked_in_session and
                 not in_flight):
@@ -1216,29 +1214,30 @@ class AttendanceEngine:
         except Exception as e:
             logger.warning(f"Notice calling NestJS /api/attendance/ingest: {e}")
 
-        # Broadcast ATTENDANCE_MARKED with exact timestamp to live monitoring clients
-        if "marked_students" in active_sess:
-            active_sess["marked_students"].add(usn)
-        now = time.time()
-        if now - self.broadcast_cooldowns.get(usn, 0) > 4.0:
-            self.broadcast_cooldowns[usn] = now
-            event_data = {
-                "attendance_id": f"att_{int(time.time()*1000)}_{usn}",
-                "usn": usn,
-                "studentId": usn,
-                "name": effective_name,
-                "studentName": effective_name,
-                "session_id": effective_session_id,
-                "class_id": class_id,
-                "match_status": "CONFIRMED",
-                "time": datetime.now().strftime("%I:%M:%S %p"),
-                "timestamp": datetime.utcnow().isoformat(),
-                "confidence": round(float(confidence), 3),
-                "camera_id": camera_id,
-            }
-            websocket_manager.broadcast_sync("ATTENDANCE_MARKED", event_data)
+        # Broadcast ATTENDANCE_MARKED and update session marked set ONLY when persistence succeeded
+        if persisted:
+            if "marked_students" in active_sess:
+                active_sess["marked_students"].add(usn)
+            now = time.time()
+            if now - self.broadcast_cooldowns.get(usn, 0) > 4.0:
+                self.broadcast_cooldowns[usn] = now
+                event_data = {
+                    "attendance_id": f"att_{int(time.time()*1000)}_{usn}",
+                    "usn": usn,
+                    "studentId": usn,
+                    "name": effective_name,
+                    "studentName": effective_name,
+                    "session_id": effective_session_id,
+                    "class_id": class_id,
+                    "match_status": "CONFIRMED",
+                    "time": datetime.now().strftime("%I:%M:%S %p"),
+                    "timestamp": datetime.utcnow().isoformat(),
+                    "confidence": round(float(confidence), 3),
+                    "camera_id": camera_id,
+                }
+                websocket_manager.broadcast_sync("ATTENDANCE_MARKED", event_data)
 
-        return True
+        return persisted
 
     def _process_learning_candidate(self, db: Session, usn: str, crop: np.ndarray, embedding: np.ndarray, quality_score: float, similarity_score: float):
         """Validates duplicate rules and logs high-quality learning samples in CandidateImage queue."""

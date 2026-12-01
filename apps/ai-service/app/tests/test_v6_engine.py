@@ -74,7 +74,7 @@ def test_attendance_marking_rule(db_session, monkeypatch):
     )
     monkeypatch.setattr(
         "app.services.embedding_service.embedding_service.generate_embedding",
-        lambda *args: np.random.randn(512).astype(np.float32),
+        lambda *args, **kwargs: np.random.randn(512).astype(np.float32),
     )
     # Mock FAISS matching to return the student's USN
     monkeypatch.setattr(
@@ -133,7 +133,7 @@ def test_continuous_learning_candidate_capture(db_session, monkeypatch):
     )
     monkeypatch.setattr(
         "app.services.embedding_service.embedding_service.generate_embedding",
-        lambda *args: np.random.randn(512).astype(np.float32),
+        lambda *args, **kwargs: np.random.randn(512).astype(np.float32),
     )
     monkeypatch.setattr(
         "app.services.faiss_service.faiss_service.search_face",

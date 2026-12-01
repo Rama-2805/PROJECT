@@ -33,19 +33,30 @@ except ImportError:
 class FaissService:
     """Manages the FAISS Index and mapping metadata for student face recognition."""
 
-    def __init__(self):
-        self.dimension = 512
-        # Resolve project root safely
+    @staticmethod
+    def _resolve_vector_path(env_var: str, configured_path: str, default_rel: str, filename: str) -> Path:
+        """Resolve a vector artifact path, honoring explicit overrides before repo-root fallback."""
+        explicit = os.environ.get(env_var)
+        if explicit:
+            return Path(explicit).resolve()
+        if configured_path and configured_path != default_rel:
+            return Path(configured_path).resolve()
+
         parents = Path(__file__).resolve().parents
         if len(parents) > 4 and (parents[4] / "vectors").exists():
-            self.index_path = (parents[4] / "vectors" / "face_index.faiss").resolve()
-            self.metadata_path = (parents[4] / "vectors" / "metadata.json").resolve()
-        elif len(parents) > 2 and (parents[2] / "vectors").exists():
-            self.index_path = (parents[2] / "vectors" / "face_index.faiss").resolve()
-            self.metadata_path = (parents[2] / "vectors" / "metadata.json").resolve()
-        else:
-            self.index_path = Path(settings.face_index_path).resolve()
-            self.metadata_path = Path(settings.metadata_path).resolve()
+            return (parents[4] / "vectors" / filename).resolve()
+        if len(parents) > 2 and (parents[2] / "vectors").exists():
+            return (parents[2] / "vectors" / filename).resolve()
+        return Path(configured_path).resolve()
+
+    def __init__(self):
+        self.dimension = 512
+        self.index_path = self._resolve_vector_path(
+            "FACE_INDEX_PATH", settings.face_index_path, "vectors/face_index.faiss", "face_index.faiss"
+        )
+        self.metadata_path = self._resolve_vector_path(
+            "METADATA_PATH", settings.metadata_path, "vectors/metadata.json", "metadata.json"
+        )
         
         # Ensure vectors folder exists
         self.index_path.parent.mkdir(parents=True, exist_ok=True)

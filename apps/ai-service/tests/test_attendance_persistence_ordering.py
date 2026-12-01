@@ -10,7 +10,7 @@ class TestAttendancePersistenceOrdering(unittest.TestCase):
         # Mock student details lookup
         self.engine._get_student_details = MagicMock(return_value=("stu-001", "Rahul Sharma"))
         self.engine.active_sessions = {
-            "cam-01": {"session_id": "SESS_CANONICAL_100"}
+            "cam-01": {"session_id": "SESS_CANONICAL_100", "marked_students": set()}
         }
 
     @patch("app.services.attendance_engine.websocket_manager")
@@ -62,6 +62,7 @@ class TestAttendancePersistenceOrdering(unittest.TestCase):
 
         # Persistence must fail
         self.assertFalse(persisted)
+        self.assertNotIn("1VI23CS058", self.engine.active_sessions["cam-01"]["marked_students"])
         # CRITICAL: No ATTENDANCE_MARKED event must be broadcast when persistence fails!
         mock_ws.broadcast_sync.assert_not_called()
 
@@ -80,6 +81,7 @@ class TestAttendancePersistenceOrdering(unittest.TestCase):
         )
 
         self.assertFalse(persisted)
+        self.assertNotIn("1VI23CS058", self.engine.active_sessions["cam-01"]["marked_students"])
         # No ATTENDANCE_MARKED event dispatched
         mock_ws.broadcast_sync.assert_not_called()
 
