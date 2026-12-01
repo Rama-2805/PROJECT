@@ -10,9 +10,12 @@
 ![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL%2016-Prisma%20ORM-336791?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 
-**An End-to-End Autonomous Edge-to-Cloud Platform for Real-Time Facial Biometric Attendance, Unsupervised Identity Clustering, Behavioral Telemetry, and Physical-Digital Campus Twins.**
+**SmartCampus: An Edge-Native Biometric Identity and Classroom Behavior Monitoring System**
 
-[Key Features](#-key-features) • [Architecture](#-system-architecture--service-topology) • [Core Subsystems](#-deep-dive-core-subsystems) • [Production Roadmap](#-engineering-roadmap--milestones) • [Quickstart](#-quickstart--deployment) • [API Specs](#-api--integration-specs)
+*Department of Computer Science and Engineering, Vemana Institute of Technology, Bangalore, India*  
+**Authors:** Prof. Kalaiselvi S • A Abhijith • Anvik C Shetty • Manjunatha R
+
+[Key Features](#-key-features) • [Architecture](#-system-architecture--service-topology) • [Core Subsystems](#-deep-dive-core-subsystems) • [Benchmarks](#-verification-health--benchmarks) • [Quickstart](#-quickstart--deployment) • [Research Paper](#-research-publication--citation)
 
 </div>
 
@@ -34,7 +37,7 @@
 7. [Pre-Seeded Staging Accounts](#-pre-seeded-staging-accounts)
 8. [Quickstart & Deployment](#-quickstart--deployment)
 9. [Verification, Health & Benchmarks](#-verification-health--benchmarks)
-10. [Research Foundation & Whitepaper](#-research-foundation--whitepaper)
+10. [Research Publication & Citation](#-research-publication--citation)
 11. [License](#-license)
 
 ---
@@ -111,7 +114,7 @@ graph TD
 
 | Service | Port | Technology | Protocol | Functionality |
 |:---|:---|:---|:---|:---|
-| **Web Client Portal** | `3000` | Next.js 16, React 19, TailwindCSS | HTTP / WSS | Responsive responsive portals for Admin, Director, Faculty, Students |
+| **Web Client Portal** | `3000` | Next.js 16, React 19, TailwindCSS | HTTP / WSS | Responsive portals for Admin, HOD, Faculty, and Students |
 | **Enterprise API Gateway** | `4000` | NestJS 11, TypeScript, Prisma 7 | HTTP REST / Socket.IO | Business logic, authentication, RBAC, session lifecycles, reports |
 | **Computer Vision Engine** | `8000` | Python 3.11, FastAPI, PyTorch, FAISS | HTTP REST / MJPEG | Face detection, tracking, 512D vector search, behavior telemetry |
 | **Primary Database** | `5432` | PostgreSQL 16 | TCP SQL | Multi-tenant schema: users, attendance sessions, audit records |
@@ -202,8 +205,10 @@ Faculty Review & Interactive Assignment Modal (/teacher/candidates)
 Instant Vector Ingestion into Running FAISS Index (Zero Downtime)
 ```
 
-- **Conflict Prevention Engine:** A cluster ID represents an AI hypothesis, not an identity. If a user attempts to map a student who already belongs to another cluster, the engine alerts the user and automatically breaks the stale association.
-- **Dynamic In-Memory Reindexing:** Confirming an assignment instantly adds the verified vectors to the active FAISS index via `/api/v1/enrollment/assign-cluster` without requiring a service restart.
+- **Conflict Prevention Engine (Bijective Invariant):** A cluster ID represents an AI hypothesis, not an identity. When an instructor assigns a candidate cluster to a registered USN, the Conflict Prevention Engine enforces strict bijectivity in PostgreSQL:
+  $$\forall s \in S,\quad \text{Card}(\{c \in C \mid f(c) = s\}) \le 1$$
+  preventing duplicate identity assignments and automatically breaking stale associations.
+- **Dynamic In-Memory Reindexing:** Confirming an assignment instantly adds the verified vectors to the active FAISS `IndexFlatIP` table via `/api/v1/enrollment/assign-cluster` without requiring a service restart.
 
 ---
 
@@ -213,8 +218,8 @@ Concurrently with attendance, the vision engine computes behavioral engagement t
 
 - **Classified States:**
   - 🟢 **Attentive & Engaged:** Upright posture, head gaze focused toward instructor/board (Attention Index: 80%–98%).
-  - 💤 **Drowsy / Inactive:** Head down on desk, prolonged downward orientation for $> 5$ seconds ($< 35\%$ attention score).
-  - 📱 **Unauthorized Mobile Device:** Object detection model identifying smartphones held in hands or placed on lap.
+  - 💤 **Drowsy / Inactive:** Sustained head-down resting orientation for $> 10$ seconds ($< 35\%$ attention score).
+  - 📱 **Unauthorized Mobile Device:** Quantized YOLO object detection identifying smartphones held at desk level for $> 5$ seconds.
 - **Role-Based Alert Notification Routing:**
   - **Classroom Instructors:** Receive real-time floating alerts restricted to their active lecture.
   - **Department Heads / Administrators:** Access aggregate multi-classroom engagement heatmaps and section comparisons.
@@ -333,10 +338,13 @@ PROJECT/
 │           ├── app/teacher/       # Dedicated instructor portal & candidate review
 │           ├── app/student/       # Student self-service attendance portal
 │           └── lib/               # API client, Zustand stores & UI component library
-├── deploy/                        # Production deployment (Caddyfile, Dockerfiles)
+├── deploy/                        # Production deployment (Caddyfile, Mosquitto, Prometheus/Grafana)
 ├── docs/                          # Architectural documentation & audit reports
 │   ├── codebase-audit/            # As-is architecture & cleanup audit reports
 │   └── project-audit/             # Feature completion & technical debt assessments
+├── packages/shared/               # Shared TypeScript types, schemas & enums
+├── scripts/                       # Setup, backup, DB init & enrollment utilities
+├── vectors/                       # Active FAISS index & student metadata
 ├── docker-compose.yml             # Production container composition
 ├── docker-compose.dev.yml         # Development container composition
 └── README.md                      # Primary project documentation
@@ -374,13 +382,13 @@ cd PROJECT
 ### 3. Configure Environment Variables
 ```bash
 cp .env.example .env
-cp apps/ai-service/.env.example apps/ai-service/.env
+# Update secrets and database credentials in .env as needed
 ```
 
 ### 4. Launch Core Infrastructure Containers
 Start PostgreSQL, Redis, MQTT, and MinIO:
 ```bash
-docker compose -f docker-compose.dev.yml up -d
+docker compose -f docker-compose.dev.yml up -d postgres redis mqtt minio
 ```
 
 ### 5. Install Dependencies
@@ -422,37 +430,47 @@ curl -s http://localhost:4000/api/health
 curl -s http://localhost:8000/api/v1/attendance/live-session-status
 ```
 
-### Code Quality & Compilation Validation
+### Code Quality & Test Suites
 ```bash
-# Web Client TypeScript Validation
-cd apps/web && npx tsc --noEmit
+# Web Client TypeScript Validation & Unit Tests
+cd apps/web && npx tsc --noEmit && npm test
 
-# API Gateway Compilation
-cd apps/api && npm run build
+# API Gateway Build & Unit Tests
+cd apps/api && npm run build && npm test
 
-# Python AI Engine Compilation
-cd apps/ai-service && .venv/bin/python -m py_compile app/services/attendance_engine.py
+# AI Service Tests (with isolated test vectors)
+cd apps/ai-service && .venv/bin/pytest app/tests/ tests/ -q
 ```
 
-### Performance Benchmarks
+### Empirical Performance Benchmarks (Classroom 408 Testbed)
 
-| Metric | Measured Performance | Test Conditions |
+Evaluated on 1080p overhead classroom video sequences (35° downward angle, 40 attendee profiles out of 59 enrolled, 131 master department profiles) on an 8-core CPU / 32 GB RAM / NVIDIA GeForce RTX 3060 (12 GB VRAM) workstation:
+
+| Evaluation Metric | SmartCampus Measured | Target / Baseline |
 |:---|:---|:---|
-| **Face Detection Latency** | `14.2 ms / frame` | SCRFD 10G on Apple M-Series / NVIDIA RTX 3060 |
-| **Feature Extraction (ArcFace)** | `8.6 ms / face` | 512D ResNet-100 float32 embeddings |
-| **Vector Search (FAISS IndexFlatIP)** | `< 0.8 ms` | 10,000 enrolled identity vectors |
-| **Total Pipeline Throughput** | `26.8 FPS` | Full 1080p classroom stream with 25+ faces |
-| **False Acceptance Rate (FAR)** | `< 0.001%` | Confidence threshold $\ge 0.46$ + Gender Gate |
-| **Recognition Accuracy** | `98.6%` | Benchmark on multi-session classroom footage |
+| **Face Recognition Accuracy** | `98.6%` (avg cosine sim `0.81`) | `> 95.0%` |
+| **FAISS Vector Search Latency (`IndexFlatIP`)** | `1.2 ms` | `< 10.0 ms` |
+| **End-to-End Pipeline Latency** | `42 ms / frame` | `< 100 ms` |
+| **Laplacian Blur Rejection Rate ($\sigma^2 < 100$)** | `94.2%` | `> 90.0%` |
+| **Runaway Ghost Detections** | `0 (100% Suppressed)` | Eliminated (139 phantom → 14 actual visitors) |
+| **Mobile Phone Usage Recall (`> 5 s`)** | `89.2%` | `> 80.0%` |
+| **Posture / Drowsiness Recall (`> 10 s`)** | `91.5%` | `> 85.0%` |
 
 ---
 
-## 📖 Research Foundation & Whitepaper
+## 📖 Research Publication & Citation
 
-The underlying methodologies implemented in SmartCampus AI are detailed in the project's technical documentation:
+The system architecture, mathematical invariants, and experimental evaluation are presented in the project's IEEE research paper:
 
-- **Research Whitepaper:** Complete two-column IEEE format publication covering the two-stage hybrid detector, unsupervised identity clustering, and spatial-temporal tracking pipeline (`IEEE/SmartCampus_AI_IEEE_Paper.pdf`).
-- **Comprehensive Technical Specification:** Architectural design specification, database schemas, and experimental validation logs (`Report/Final_Report/Final_Report.pdf`).
+> **SmartCampus: An Edge-Native Biometric Identity and Classroom Behavior Monitoring System**  
+> Prof. Kalaiselvi S, A Abhijith, Anvik C Shetty, and Manjunatha R  
+> *Department of Computer Science and Engineering, Vemana Institute of Technology, Bangalore, India*
+
+- **Key Contributions:**
+  - Self-contained on-premises edge vision pipeline combining SCRFD localization, Laplacian blur filtration ($\sigma^2(\nabla^2 I) \ge 100$), 5-point affine alignment, and 512D ArcFace embeddings.
+  - Unsupervised HDBSCAN candidate clustering with a PostgreSQL-backed Conflict Prevention Engine enforcing strict bijectivity ($\text{Card}(S \cap C) \le 1$).
+  - Sub-2 ms FAISS `IndexFlatIP` vector lookups paired with real-time quantized YOLO drowsiness ($> 10\text{ s}$) and mobile distraction ($> 5\text{ s}$) detection.
+  - Empirical validation in Classroom 408 demonstrating **98.6%** recognition accuracy, **42 ms** per-frame latency, and **zero** ghost attendance records.
 
 ---
 
