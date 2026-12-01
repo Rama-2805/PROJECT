@@ -39,7 +39,7 @@ if (isSetupNeeded) {
 if (commandExists('docker')) {
   console.log("🐳 Starting Docker infrastructure...");
   try {
-    execSync('docker compose -f docker-compose.dev.yml up -d', { cwd: rootDir, stdio: 'inherit' });
+    execSync('docker compose -f docker-compose.dev.yml up -d postgres redis mqtt minio', { cwd: rootDir, stdio: 'inherit' });
     console.log("✅ Docker containers running and healthy.\n");
   } catch (dockerError) {
     if (process.platform === 'darwin' && fs.existsSync('/Applications/Docker.app')) {
@@ -55,7 +55,7 @@ if (commandExists('docker')) {
             execSync('sleep 2');
           }
         }
-        execSync('docker compose -f docker-compose.dev.yml up -d', { cwd: rootDir, stdio: 'inherit' });
+        execSync('docker compose -f docker-compose.dev.yml up -d postgres redis mqtt minio', { cwd: rootDir, stdio: 'inherit' });
         console.log("✅ Docker containers running and healthy.\n");
       } catch (launchErr) {
         console.warn("⚠️ Failed to start Docker services automatically. Ensure PostgreSQL and Redis are running locally.\n");

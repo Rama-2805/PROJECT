@@ -56,6 +56,11 @@ if [ -f "$SCRIPT_DIR/.env" ]; then
   export $(grep -v '^#' "$SCRIPT_DIR/.env" | grep -v '^$' | xargs 2>/dev/null) || true
 fi
 
+# Ensure docker ai-engine is stopped so host port 8000 is clean and has host filesystem access
+if command -v docker &>/dev/null; then
+  docker stop smartcampus-dev-ai-engine 2>/dev/null || true
+fi
+
 # Kill any orphan process currently holding port 8000
 OLD_PID=$(lsof -ti:8000 2>/dev/null || true)
 if [ -n "$OLD_PID" ]; then

@@ -76,6 +76,7 @@ services:
       - "9002:9001"
 
   ai-engine:
+    profiles: ["container-ai"]
     build:
       context: ./apps/ai-service
       dockerfile: Dockerfile
